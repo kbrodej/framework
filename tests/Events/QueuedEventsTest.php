@@ -42,6 +42,22 @@ class QueuedEventsTest extends TestCase
         $d->dispatch('some.event', ['foo', 'bar']);
     }
 
+    public function testConstructorBasedQueueAssignmentIsIgnoredForListeners()
+    {
+        $d = new Dispatcher;
+
+        $fakeQueue = new QueueFake(new Container);
+
+        $d->setQueueResolver(function () use ($fakeQueue) {
+            return $fakeQueue;
+        });
+
+        $d->listen('some.event', TestDispatcherConstructorQueueHandler::class.'@handle');
+        $d->dispatch('some.event', ['foo', 'bar']);
+
+        $fakeQueue->assertPushedOn('constructor-queue', CallQueuedListener::class);
+    }
+
     public function testCustomizedQueuedEventHandlersAreQueued()
     {
         $d = new Dispatcher;
@@ -593,6 +609,21 @@ class QueuedEventsTest extends TestCase
         $handler->call($job, ['command' => serialize($listener)]);
 
         $this->assertTrue(TestDispatcherShouldBeUniqueUntilProcessing::$lockReleasedBeforeHandling);
+    }
+}
+
+class TestDispatcherConstructorQueueHandler implements ShouldQueue
+{
+    use \Illuminate\Bus\Queueable;
+
+    public function __construct()
+    {
+        $this->onQueue('constructor-queue');
+    }
+
+    public function handle()
+    {
+        //
     }
 }
 
